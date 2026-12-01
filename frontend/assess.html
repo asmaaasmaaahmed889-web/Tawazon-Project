@@ -102,7 +102,7 @@
     <div class="result-card" id="resultCard">
       <!-- Printable Report Header (only shows when printing/exporting to PDF) -->
       <div class="print-only-header">
-        <h2 style="font-size:1.5rem;font-weight:800;color:#1e3a8a;" data-i18n="print_report_title">Tawazon AI — Burnout Risk Diagnostic Report</h2>
+        <h2 style="font-size:1.5rem;font-weight:800;color:#33404B;" data-i18n="print_report_title">Tawazon AI — Burnout Risk Diagnostic Report</h2>
         <p style="color:#64748b;font-size:.9rem;margin-top:.2rem;" data-i18n="print_report_sub">Official AI Workplace Health & Risk Analysis</p>
         <p style="font-size:.8rem;color:#94a3b8;margin-top:.4rem;" id="printDate"></p>
       </div>
@@ -222,8 +222,8 @@
     const wellnessCard = document.getElementById("wellnessCard");
     document.getElementById("wellnessTitle").textContent = i18n.t("wellness_title");
 
-    const tipColors = { high: "#ef4444", medium: "#f59e0b", low: "#10b981" };
-    const borderColor = tipColors[lvl] || "#3b82f6";
+    const tipColors = { high: "#942738", medium: "#B86B18", low: "#2A6F55" };
+    const borderColor = tipColors[lvl] || "#A05310";
     wellnessCard.style.borderLeft = `4px solid ${borderColor}`;
 
     if (Array.isArray(tips) && tips.length > 0) {

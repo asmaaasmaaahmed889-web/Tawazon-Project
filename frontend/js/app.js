@@ -32,9 +32,9 @@ function levelClass(level) {
  * Return a hex color for the score bar fill.
  */
 function scoreColor(level) {
-  if (!level) return "#94a3b8";
-  const map = { low: "#22c55e", medium: "#f59e0b", high: "#ef4444" };
-  return map[level.toLowerCase()] || "#94a3b8";
+  if (!level) return "#6E7D8C";
+  const map = { low: "#2A6F55", medium: "#B86B18", high: "#942738" };
+  return map[level.toLowerCase()] || "#6E7D8C";
 }
 
 /**

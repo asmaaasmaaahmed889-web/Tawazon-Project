@@ -11,8 +11,8 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
   <style>
     .user-badge-header {
-      background: linear-gradient(135deg, #ffffff 0%, #f0f7ff 100%);
-      border: 1.5px solid #bfdbfe;
+      background: linear-gradient(135deg, #ffffff 0%, #FAF8F5 100%);
+      border: 1.5px solid var(--border);
       border-radius: var(--radius-xl);
       padding: 1.5rem 2rem;
       margin-bottom: 2rem;
@@ -21,10 +21,10 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 1.25rem;
-      box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.08);
+      box-shadow: 0 10px 25px -5px rgba(36, 46, 55, 0.05);
     }
-    .user-info h2 { font-size: 1.35rem; font-weight: 800; color: #0f172a; margin: 0; }
-    .user-info p { color: #3b82f6; font-size: .88rem; margin-top: .2rem; }
+    .user-info h2 { font-size: 1.35rem; font-weight: 800; color: var(--text); margin: 0; }
+    .user-info p { color: #A05310; font-size: .88rem; margin-top: .2rem; }
     .btn-logout {
       background: #fee2e2;
       color: #991b1b;
@@ -82,7 +82,7 @@
       <div class="user-info">
         <h2 id="profileFullName">—</h2>
         <div style="display:flex; align-items:center; gap:0.5rem; margin-top:0.25rem; flex-wrap:wrap;">
-          <span id="profileUsername" style="color:#2563eb; font-weight:700; font-size:0.9rem;">@—</span>
+          <span id="profileUsername" style="color:#A05310; font-weight:700; font-size:0.9rem;">@—</span>
           <span style="color:#cbd5e1;">•</span>
           <span id="profileMeta" style="color:var(--muted); font-size:0.85rem; font-weight:600;"></span>
         </div>
@@ -158,7 +158,7 @@
   <div class="result-card" id="diagnosisResult" style="margin-top:2rem;">
     <!-- Printable Report Header -->
     <div class="print-only-header">
-      <h2 style="font-size:1.5rem;font-weight:800;color:#1e3a8a;" data-i18n="print_report_title">Tawazon AI — Burnout Risk Diagnostic Report</h2>
+      <h2 style="font-size:1.5rem;font-weight:800;color:#33404B;" data-i18n="print_report_title">Tawazon AI — Burnout Risk Diagnostic Report</h2>
       <p style="color:#64748b;font-size:.9rem;margin-top:.2rem;" data-i18n="print_report_sub">Official AI Workplace Health & Risk Analysis</p>
       <p style="font-size:.85rem;color:#1e293b;font-weight:700;margin-top:.4rem;" id="printEmployeeName"></p>
     </div>
@@ -326,8 +326,8 @@
     const wellnessCard = document.getElementById("wellnessCard");
     document.getElementById("wellnessTitle").textContent = i18n.t("wellness_title");
 
-    const tipColors = { high: "#ef4444", medium: "#f59e0b", low: "#10b981" };
-    wellnessCard.style.borderLeft = `4px solid ${tipColors[lvl] || "#3b82f6"}`;
+    const tipColors = { high: "#942738", medium: "#B86B18", low: "#2A6F55" };
+    wellnessCard.style.borderLeft = `4px solid ${tipColors[lvl] || "#A05310"}`;
 
     if (Array.isArray(tips) && tips.length > 0) {
       document.getElementById("wellnessList").innerHTML = tips.map(tip =>
@@ -361,7 +361,7 @@
     }
 
     const latestScore = scores[scores.length - 1];
-    const lineColor = latestScore >= 67 ? "#ef4444" : latestScore >= 34 ? "#f59e0b" : "#10b981";
+    const lineColor = latestScore >= 67 ? "#942738" : latestScore >= 34 ? "#B86B18" : "#2A6F55";
 
     _trendChartInstance = new Chart(ctx, {
       type: "line",

@@ -48,19 +48,19 @@
   </div>
 
   <!-- Urgent Critical Alert Banner -->
-  <div id="urgentAlertBanner" style="display:none; margin-bottom:1.5rem; background:#fef2f2; border:1px solid #f87171; border-left:6px solid #ef4444; border-radius:10px; padding:1rem 1.25rem; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+  <div id="urgentAlertBanner" style="display:none; margin-bottom:1.5rem; background:#FDF2F4; border:1px solid #F8D0D8; border-left:6px solid #942738; border-radius:10px; padding:1rem 1.25rem; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
     <div style="display:flex; align-items:center; gap:0.75rem;">
-      <span style="font-size:1.6rem;">🚨</span>
+      <span style="font-size:1.6rem;">⚠️</span>
       <div>
-        <h4 style="font-size:0.95rem; font-weight:800; color:#991b1b; margin:0;" id="urgentAlertTitle">
+        <h4 style="font-size:0.95rem; font-weight:800; color:#942738; margin:0;" id="urgentAlertTitle">
           Critical Workforce Alert: High Burnout Risk Detected
         </h4>
-        <p style="font-size:0.83rem; color:#b91c1c; margin:0.2rem 0 0;" id="urgentAlertSub">
+        <p style="font-size:0.83rem; color:#7A1F2E; margin:0.2rem 0 0;" id="urgentAlertSub">
           Immediate workload rebalancing and overtime reduction required.
         </p>
       </div>
     </div>
-    <a href="#watchlistSection" style="background:#ef4444; color:#fff; padding:0.45rem 1rem; border-radius:6px; font-size:0.82rem; font-weight:700; text-decoration:none;">
+    <a href="#watchlistSection" style="background:#942738; color:#fff; padding:0.45rem 1rem; border-radius:6px; font-size:0.82rem; font-weight:700; text-decoration:none;">
       Inspect Watchlist &darr;
     </a>
   </div>
@@ -70,7 +70,6 @@
     <div class="kpi-card">
       <div class="kpi-header-row">
         <div class="kpi-title" data-i18n="dash_total">Total Employees</div>
-        <div class="kpi-icon-badge">👥</div>
       </div>
       <div class="kpi-val" id="statTotal">—</div>
       <div class="kpi-sub" data-i18n="dash_total_sub">Active workforce</div>
@@ -78,7 +77,6 @@
     <div class="kpi-card low">
       <div class="kpi-header-row">
         <div class="kpi-title" data-i18n="dash_low">Healthy & Balanced</div>
-        <div class="kpi-icon-badge">🛡️</div>
       </div>
       <div class="kpi-val" style="color:var(--risk-low);" id="statLow">—</div>
       <div class="kpi-sub" id="statLowPct">—</div>
@@ -86,15 +84,13 @@
     <div class="kpi-card med">
       <div class="kpi-header-row">
         <div class="kpi-title" data-i18n="dash_medium">Moderate Workload</div>
-        <div class="kpi-icon-badge">⚠️</div>
       </div>
       <div class="kpi-val" style="color:var(--risk-med);" id="statMedium">—</div>
       <div class="kpi-sub" id="statMediumPct">—</div>
     </div>
     <div class="kpi-card high">
       <div class="kpi-header-row">
-        <div class="kpi-title" data-i18n="dash_high">Critical Burnout Risk 🔴</div>
-        <div class="kpi-icon-badge">🔥</div>
+        <div class="kpi-title" data-i18n="dash_high">Critical Burnout Risk</div>
       </div>
       <div class="kpi-val" style="color:var(--risk-high);" id="statHigh">—</div>
       <div class="kpi-sub" id="statHighPct">—</div>
@@ -106,7 +102,6 @@
     <div class="kpi-card">
       <div class="kpi-header-row">
         <div class="kpi-title" data-i18n="dash_kpi_avg_hours">Daily Hours Avg</div>
-        <div class="kpi-icon-badge">⏱️</div>
       </div>
       <div class="kpi-val" id="statAvgHours">—<span style="font-size:1.1rem; color:var(--muted); font-weight:600;">h</span></div>
       <div class="kpi-sub">Benchmark: 8.0h</div>
@@ -114,7 +109,6 @@
     <div class="kpi-card purple">
       <div class="kpi-header-row">
         <div class="kpi-title" data-i18n="dash_kpi_avg_ot">Weekly Overtime Avg</div>
-        <div class="kpi-icon-badge">⏳</div>
       </div>
       <div class="kpi-val" id="statAvgOt">—<span style="font-size:1.1rem; color:var(--muted); font-weight:600;">h</span></div>
       <div class="kpi-sub">Over standard 40h/wk</div>
@@ -122,7 +116,6 @@
     <div class="kpi-card">
       <div class="kpi-header-row">
         <div class="kpi-title" data-i18n="dash_kpi_avg_tasks">Avg Active Tasks</div>
-        <div class="kpi-icon-badge">📋</div>
       </div>
       <div class="kpi-val" id="statAvgTasks">—</div>
       <div class="kpi-sub">Concurrent assignments</div>
@@ -130,7 +123,6 @@
     <div class="kpi-card high">
       <div class="kpi-header-row">
         <div class="kpi-title" data-i18n="dash_kpi_avg_score">Workforce Risk Index</div>
-        <div class="kpi-icon-badge">📊</div>
       </div>
       <div class="kpi-val" id="statAvgScore">—<span style="font-size:1.1rem; color:var(--muted); font-weight:600;">/100</span></div>
       <div class="kpi-sub">AI composite fatigue index</div>
@@ -143,7 +135,7 @@
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
         <h3 style="font-size:1.1rem; font-weight:800;" data-i18n="dash_chart_dist">Risk Level Distribution</h3>
-        <span style="font-size:.78rem; background:#eff6ff; color:#2563eb; padding:.2rem .6rem; border-radius:6px; font-weight:700;">Live</span>
+        <span style="font-size:.78rem; background:#FDF7ED; color:#A05310; border:1px solid #F3DEC2; padding:.2rem .6rem; border-radius:6px; font-weight:700;">Live</span>
       </div>
       <div style="position:relative; height:260px;">
         <canvas id="donutChart"></canvas>
@@ -341,7 +333,7 @@
         labels: [low, med, hi],
         datasets: [{
           data: [data.low, data.medium, data.high],
-          backgroundColor: ["#10b981", "#f59e0b", "#ef4444"],
+          backgroundColor: ["#2A6F55", "#B86B18", "#942738"],
           borderWidth: 3,
           borderColor: "#ffffff",
           hoverOffset: 8,
@@ -388,13 +380,13 @@
           {
             label: lblDaily,
             data: [lowHours, medHours, hiHours],
-            backgroundColor: "#3b82f6",
+            backgroundColor: "#33404B",
             borderRadius: 6
           },
           {
             label: lblOt,
             data: [lowOt, medOt, hiOt],
-            backgroundColor: "#f43f5e",
+            backgroundColor: "#A05310",
             borderRadius: 6
           }
         ]
