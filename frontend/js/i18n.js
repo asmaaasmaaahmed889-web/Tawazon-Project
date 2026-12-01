@@ -7,7 +7,6 @@ const TRANSLATIONS = {
     nav_dashboard:   "Dashboard",
     nav_employees:   "Employees",
     nav_assessment:  "New Assessment",
-    nav_portal:      "Employee Portal",
     nav_logout:      "Logout",
     lang_toggle:     "🌐 العربية",
 
@@ -179,7 +178,6 @@ const TRANSLATIONS = {
     nav_dashboard:   "لوحة التحكم",
     nav_employees:   "الموظفين",
     nav_assessment:  "تقييم جديد",
-    nav_portal:      "بوابة الموظف",
     nav_logout:      "تسجيل الخروج",
     lang_toggle:     "🌐 English",
 

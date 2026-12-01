@@ -1,9 +1,9 @@
 """
 reseed_db.py
 ============
-High-Speed Database Seeder for Tawazon (160 Test Employees Active Workforce)
-Reseeds the database with clean test employee records (160 records) and their
-assessments predicted by the updated Random Forest model.
+High-Speed Database Seeder for Tawazon (160 Test Employees + 42 Survey Participants)
+Reseeds the database with clean test employee records and real survey participants,
+predicted by the updated Random Forest model.
 """
 
 import os
@@ -19,8 +19,10 @@ import joblib
 from database import SessionLocal, User, Assessment, hash_password, init_db
 from risk import compute_risk
 from explain import get_top_reasons
+from survey_loader import load_combined_workforce
 
 DATA_PATH = os.path.join(ROOT, "data", "test.csv")
+SURVEY_PATH = os.path.join(ROOT, "data", "survey_responses.csv")
 MODEL_PATH = os.path.join(ROOT, "models", "workload_model.pkl")
 
 NUMERIC_FEATURES = [
@@ -35,11 +37,11 @@ NUMERIC_FEATURES = [
 
 def reseed():
     print("=" * 65)
-    print("  TAWAZON: High-Speed Database Reseeder (160 Test Employees)")
+    print("  TAWAZON: High-Speed Database Reseeder (160 Test + 42 Survey)")
     print("=" * 65)
 
-    if not os.path.exists(DATA_PATH):
-        print(f"[Error] {DATA_PATH} not found.")
+    if not os.path.exists(DATA_PATH) and not os.path.exists(SURVEY_PATH):
+        print(f"[Error] Workforce CSV files not found.")
         return
 
     init_db()
@@ -58,9 +60,9 @@ def reseed():
         db.query(User).filter(User.role == "employee").delete()
         db.commit()
 
-        # 3. Read dataset
-        df = pd.read_csv(DATA_PATH)
-        print(f"[3/4] Loaded {len(df)} test employee records from {DATA_PATH}")
+        # 3. Read dataset (160 test + 42 survey participants)
+        df = load_combined_workforce(DATA_PATH, SURVEY_PATH)
+        print(f"[3/4] Loaded {len(df)} total employee records (test + survey)")
 
         # Batch ML predictions
         probs = workload_model.predict_proba(df[NUMERIC_FEATURES])[:, 1] if workload_model else [0.5] * len(df)
@@ -93,6 +95,9 @@ def reseed():
             score, level = compute_risk(w_prob)
             reasons = get_top_reasons(workload_model, row.to_dict(), top_n=3)
 
+            raw_fb = row.get("feedback", "")
+            fb_text = str(raw_fb).strip() if pd.notna(raw_fb) else ""
+
             assessment = Assessment(
                 user_id=user.id,
                 avg_daily_hours=float(row["avg_daily_hours"]),
@@ -101,7 +106,7 @@ def reseed():
                 late_arrivals_month=int(row["late_arrivals_month"]),
                 tasks_assigned=int(row["tasks_assigned"]),
                 vacation_days_last_year=int(row["vacation_days_last_year"]),
-                feedback=str(row.get("feedback", "")),
+                feedback=fb_text,
                 risk_score=score,
                 level=level,
                 workload_probability=round(w_prob, 4),
@@ -111,7 +116,7 @@ def reseed():
             db.add(assessment)
 
         db.commit()
-        print(f"\n[Success] Database reseeded with {len(df)} test employees! ✅")
+        print(f"\n[Success] Database reseeded with {len(df)} employees (160 test + 42 survey)! ✅")
 
         # Quick breakdown
         counts = {"Low": 0, "Medium": 0, "High": 0}

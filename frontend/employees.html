@@ -17,7 +17,6 @@
     <a href="index.html"           data-i18n="nav_dashboard">Dashboard</a>
     <a href="employees.html"       data-i18n="nav_employees" class="active">Employees</a>
     <a href="assess.html"          data-i18n="nav_assessment">New Assessment</a>
-    <a href="employee-portal.html" data-i18n="nav_portal">Employee Portal</a>
   </div>
   <div class="nav-end">
     <button class="lang-btn" onclick="i18n.toggle()"><span class="nav-btn-icon">🌐</span> <span>العربية</span></button>
@@ -171,7 +170,7 @@
         <div class="form-grid">
           <div class="form-group">
             <label data-i18n="assess_hours_label">Average Daily Hours *</label>
-            <input type="number" id="editHours" min="4" max="16" step="0.1" required />
+            <input type="number" id="editHours" min="1" max="16" step="0.1" required />
           </div>
           <div class="form-group">
             <label data-i18n="assess_ot_label">Overtime Hours / Week *</label>

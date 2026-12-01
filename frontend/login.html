@@ -172,41 +172,6 @@
       animation: spin 0.7s linear infinite;
       display: none;
     }
-
-    /* Demo Quick Credentials Card for Defense / Presentation */
-    .demo-credentials {
-      margin-top: 1.75rem;
-      padding: 0.9rem 1rem;
-      background: #FAF8F5;
-      border: 1px dashed #DAC090;
-      border-radius: 12px;
-      font-size: 0.8rem;
-      color: #6E7D8C;
-    }
-    .demo-credentials-title {
-      font-weight: 700;
-      color: #33404B;
-      margin-bottom: 0.35rem;
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-    }
-    .demo-pill {
-      display: inline-block;
-      background: #ffffff;
-      border: 1px solid #E8E2D8;
-      padding: 0.15rem 0.45rem;
-      border-radius: 6px;
-      font-family: monospace;
-      font-weight: 700;
-      color: #A05310;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .demo-pill:hover {
-      background: #FDF7ED;
-      border-color: #DAC090;
-    }
   </style>
 </head>
 <body>
@@ -235,7 +200,7 @@
       <div class="auth-group">
         <label for="loginUsername" data-i18n="auth_username">Username</label>
         <div class="auth-input-wrap">
-          <input type="text" id="loginUsername" placeholder="e.g. admin or emp0307" autocomplete="username" required />
+          <input type="text" id="loginUsername" placeholder="Enter your username" autocomplete="username" required />
         </div>
       </div>
       <div class="auth-group">
@@ -250,17 +215,6 @@
       </button>
     </form>
 
-    <!-- Quick Defense Access Badge -->
-    <div class="demo-credentials">
-      <div class="demo-credentials-title">
-        <span>⚡</span> <span data-i18n="auth_demo_title">Quick Demo Login:</span>
-      </div>
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-top:0.4rem;">
-        <span>👑 Admin: <span class="demo-pill" onclick="fillCreds('admin', '04072005')">admin</span></span>
-        <span>👤 Employee: <span class="demo-pill" onclick="fillCreds('emp0307', '123456')">emp0307</span></span>
-      </div>
-    </div>
-
     <div class="alert alert-error" id="authError" style="margin-top:1.25rem;"></div>
   </div>
 </div>
@@ -274,11 +228,6 @@
     const el = document.getElementById("authError");
     el.textContent = msg;
     el.classList.add("show");
-  }
-
-  function fillCreds(u, p) {
-    document.getElementById("loginUsername").value = u;
-    document.getElementById("loginPassword").value = p;
   }
 
   // Handle Login
@@ -315,7 +264,7 @@
       if (user.role === "admin") {
         window.location.href = "index.html";
       } else {
-        window.location.href = "employee-portal.html";
+        window.location.href = "assess.html";
       }
     } catch (err) {
       if (err.message === "Failed to fetch" || err.name === "TypeError") {

@@ -47,10 +47,12 @@ sys.path.insert(0, str(ROOT))
 from database import init_db, SessionLocal, User, Assessment, hash_password, verify_password
 from risk import compute_risk
 from explain import get_top_reasons
+from survey_loader import load_combined_workforce
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
-DATA_PATH  = ROOT.parent / "data" / "test.csv"
-MODEL_PATH = ROOT.parent / "models" / "workload_model.pkl"
+DATA_PATH   = ROOT.parent / "data" / "test.csv"
+SURVEY_PATH = ROOT.parent / "data" / "survey_responses.csv"
+MODEL_PATH  = ROOT.parent / "models" / "workload_model.pkl"
 
 # ── Global state ──────────────────────────────────────────────────────────────
 workload_model = None
@@ -89,8 +91,8 @@ async def lifespan(app: FastAPI):
     db = SessionLocal()
     try:
         employee_count = db.query(User).filter(User.role == "employee").count()
-        if employee_count == 0 and DATA_PATH.exists():
-            print("[Startup] Seeding initial 160 test employees into database...")
+        if employee_count == 0 and (DATA_PATH.exists() or SURVEY_PATH.exists()):
+            print("[Startup] Seeding initial workforce (160 test + 42 survey participants)...")
             _seed_employees_from_csv(db)
             print("[Startup] Seeding complete ✅")
     finally:
@@ -289,7 +291,7 @@ def _get_workload_prob(data: dict) -> float:
 
 
 def _seed_employees_from_csv(db: Session):
-    df = pd.read_csv(DATA_PATH)
+    df = load_combined_workforce(DATA_PATH, SURVEY_PATH)
     if df.empty:
         return
 
@@ -315,7 +317,8 @@ def _seed_employees_from_csv(db: Session):
         db.flush()
 
         w_prob = float(probs[idx])
-        fb_text = str(row.get("feedback", ""))
+        raw_fb = row.get("feedback", "")
+        fb_text = str(raw_fb).strip() if pd.notna(raw_fb) else ""
         s_risk = 0.0
         score, level = compute_risk(w_prob)
         reasons = get_top_reasons(workload_model, row.to_dict(), top_n=3)
