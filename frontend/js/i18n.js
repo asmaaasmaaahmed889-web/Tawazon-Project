@@ -45,7 +45,7 @@ const TRANSLATIONS = {
     // Employees
     emp_title:            "👥 Employee Workforce Directory",
     emp_subtitle:         "Comprehensive burnout risk assessment, monitoring and profile management",
-    emp_btn_add:          "+ Add New Employee",
+    emp_btn_add:          "Add New Employee",
     emp_btn_export_csv:   "Export CSV / Excel",
     emp_search:           "Search by Name, Username or Employee ID...",
     emp_filter_all:       "All Risk Levels",
@@ -92,6 +92,16 @@ const TRANSLATIONS = {
 
     // Assessment
     assess_title:         "New Burnout Risk Assessment",
+    assess_subtitle:      "Complete the workplace indicators to generate an instant risk overview.",
+    assess_private_mode:  "Private assessment",
+    assess_side_title:    "A clearer view of workplace wellbeing",
+    assess_side_text:     "Enter the work indicators below. The model returns an instant risk level and personalized action points.",
+    assess_step_one:      "Workload",
+    assess_step_one_text: "Hours, overtime and tasks",
+    assess_step_two:      "Attendance",
+    assess_step_two_text: "Absences and late arrivals",
+    assess_step_three:    "Recovery",
+    assess_step_three_text:"Annual leave and rest",
     assess_hours_label:   "Average Daily Hours *",
     assess_hours_hint:    "Range: 4 – 16 hours/day",
     assess_ot_label:      "Overtime Hours / Week *",
@@ -216,7 +226,7 @@ const TRANSLATIONS = {
     // Employees
     emp_title:            "👥 دليل وإدارة شؤون الموظفين",
     emp_subtitle:         "مراقبة مستمرة، تعديل بيانات، وتقييم ذكي لمستوى الاحتراق الوظيفي لكل موظف",
-    emp_btn_add:          "+ إضافة موظف جديد",
+    emp_btn_add:          "إضافة موظف جديد",
     emp_btn_export_csv:   "تصدير كملف CSV / Excel",
     emp_search:           "ابحث بالاسم، اسم المستخدم أو الرقم الوظيفي...",
     emp_filter_all:       "جميع مستويات الخطر",
@@ -263,6 +273,16 @@ const TRANSLATIONS = {
 
     // Assessment
     assess_title:         "تقييم جديد لخطر الإرهاق الوظيفي",
+    assess_subtitle:      "أكمل مؤشرات بيئة العمل للحصول على نتيجة فورية لمستوى المخاطر.",
+    assess_private_mode:  "تقييم سري",
+    assess_side_title:    "رؤية أوضح للصحة المهنية",
+    assess_side_text:     "أدخل مؤشرات العمل أدناه. سيعرض النموذج مستوى الخطر وخطوات عمل شخصية فورية.",
+    assess_step_one:      "عبء العمل",
+    assess_step_one_text: "الساعات والإضافي والمهام",
+    assess_step_two:      "الحضور",
+    assess_step_two_text: "الغياب والتأخير",
+    assess_step_three:    "الاستشفاء",
+    assess_step_three_text:"الإجازات وأوقات الراحة",
     assess_hours_label:   "متوسط ساعات العمل اليومية *",
     assess_hours_hint:    "المدى: 4 – 16 ساعة/يوم",
     assess_ot_label:      "ساعات الأوفرتايم الأسبوعية *",

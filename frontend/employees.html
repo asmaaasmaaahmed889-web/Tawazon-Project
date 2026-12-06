@@ -16,7 +16,6 @@
     <a href="index.html" class="nav-brand"><img src="assets/logo.png" alt="Tawazon Logo" class="brand-logo-img" /><span class="brand-name"><span class="brand-tawa">Tawa</span><span class="brand-zon">zon</span></span> <span class="brand-role">(Admin)</span></a>
     <a href="index.html"           data-i18n="nav_dashboard">Dashboard</a>
     <a href="employees.html"       data-i18n="nav_employees" class="active">Employees</a>
-    <a href="assess.html"          data-i18n="nav_assessment">New Assessment</a>
   </div>
   <div class="nav-end">
     <button class="lang-btn" onclick="i18n.toggle()"><span class="nav-btn-icon">🌐</span> <span>العربية</span></button>
@@ -26,23 +25,26 @@
 
 <main>
   <!-- Header with Add Button -->
-  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem;">
-    <div>
+  <div class="page-heading">
+    <div class="page-heading-copy">
       <h1 class="page-title" style="margin-bottom:.25rem;" data-i18n="emp_title">👥 Employee Workforce Directory</h1>
       <p style="color:var(--muted); font-size:.9rem;" data-i18n="emp_subtitle">Comprehensive burnout risk assessment, monitoring and profile management</p>
     </div>
-    <div style="display:flex; gap:.5rem; flex-wrap:wrap;">
+    <div class="page-heading-actions">
       <button class="btn-export-pdf" style="margin-top:0;" onclick="exportEmployeesCSV()">
         📥 <span data-i18n="emp_btn_export_csv">Export CSV</span>
       </button>
+      <button class="btn-action edit" style="margin-top:0;padding:.62rem 1rem;font-size:.86rem;" onclick="openSupportModal()">
+        🔔 <span id="topSupportButtonText">Send HR Support</span>
+      </button>
       <button class="btn-primary" onclick="openAddModal()">
         <span>➕</span>
-        <span data-i18n="emp_btn_add">+ Add New Employee</span>
+        <span data-i18n="emp_btn_add">Add New Employee</span>
       </button>
     </div>
   </div>
 
-  <div class="card">
+  <div class="card surface-card">
     <div class="table-toolbar">
       <div class="table-toolbar-left">
         <input type="text" class="search-box" id="searchInput"
@@ -207,6 +209,45 @@
 <!-- Toast Container -->
 <div class="toast-container" id="toastContainer"></div>
 
+<!-- ── Modal: HR Notification ────────────────────────────── -->
+<div class="modal-backdrop" id="notificationModal">
+  <div class="modal-dialog" style="max-width:560px;">
+    <div class="modal-header">
+      <h3 id="notificationModalTitle">Send Support Notification</h3>
+      <button class="modal-close" onclick="closeModal('notificationModal')">&times;</button>
+    </div>
+    <form id="notificationForm">
+      <input type="hidden" id="notificationUserId" />
+      <div class="modal-body">
+        <div class="form-group" style="margin-bottom:1rem;">
+          <label id="notificationEmployeeLabel">Employee</label>
+          <select id="notificationEmployeeSelect" onchange="selectNotificationEmployee(this.value)">
+            <option value="">Select a high-risk employee...</option>
+          </select>
+        </div>
+        <div id="notificationEmployeeInfo" style="padding:.85rem 1rem;background:#FDF2F4;border:1px solid #F8D0D8;border-radius:8px;margin-bottom:1rem;"></div>
+        <div class="form-group">
+          <label id="notificationSuggestionsLabel">Suggested support actions</label>
+          <div id="notificationSuggestions" style="display:flex;flex-direction:column;gap:.65rem;">
+            <label style="display:flex;gap:.6rem;align-items:flex-start;"><input type="checkbox" value="leave" /> <span data-notification-option="leave">Suggest paid annual leave (3–5 consecutive days)</span></label>
+            <label style="display:flex;gap:.6rem;align-items:flex-start;"><input type="checkbox" value="overtime" /> <span data-notification-option="overtime">Reduce overtime and redistribute the workload</span></label>
+            <label style="display:flex;gap:.6rem;align-items:flex-start;"><input type="checkbox" value="meeting" /> <span data-notification-option="meeting">Schedule an immediate HR support meeting</span></label>
+            <label style="display:flex;gap:.6rem;align-items:flex-start;"><input type="checkbox" value="flexible" /> <span data-notification-option="flexible">Offer flexible working hours or rest breaks</span></label>
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:1rem;">
+          <label id="notificationMessageLabel">Message to employee</label>
+          <textarea id="notificationMessage" rows="5" required style="width:100%;resize:vertical;"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-action" onclick="closeModal('notificationModal')" id="notificationCancel">Cancel</button>
+        <button type="submit" class="btn-primary" id="btnSubmitNotification">Send Notification</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script src="js/config.js"></script>
 <script src="js/app.js"></script>
 <script src="js/i18n.js"></script>
@@ -258,6 +299,66 @@
 
   function closeModal(modalId) {
     document.getElementById(modalId).classList.remove("show");
+  }
+
+  function openSupportModal() {
+    const isAr = i18n.lang() === "ar";
+    const highRiskEmployees = allEmployees.filter(e =>
+      e.level && e.level.toLowerCase() === "high"
+    );
+    const select = document.getElementById("notificationEmployeeSelect");
+    select.innerHTML = `<option value="">${isAr ? "اختر موظفاً من ذوي الخطر المرتفع..." : "Select a high-risk employee..."}</option>` +
+      highRiskEmployees.map(emp =>
+        `<option value="${emp.user_id}">${escapeHTML(emp.name)} — ${escapeHTML(emp.employee_id)} — ${emp.risk_score}%</option>`
+      ).join("");
+
+    document.getElementById("notificationEmployeeLabel").textContent =
+      isAr ? "الموظف" : "Employee";
+    document.getElementById("notificationUserId").value = "";
+    document.getElementById("notificationEmployeeInfo").innerHTML =
+      isAr ? "اختر موظفاً لعرض مستوى الخطر وكتابة الرسالة." : "Select an employee to review their risk level and compose the message.";
+    document.getElementById("notificationMessage").value = "";
+    document.querySelectorAll("#notificationSuggestions input").forEach(input => input.checked = false);
+    document.getElementById("notificationModalTitle").textContent =
+      isAr ? "إرسال إشعار دعم للموظف" : "Send Support Notification";
+    document.getElementById("notificationSuggestionsLabel").textContent =
+      isAr ? "الحلول المقترحة" : "Suggested support actions";
+    document.getElementById("notificationMessageLabel").textContent =
+      isAr ? "الرسالة إلى الموظف" : "Message to employee";
+    document.getElementById("notificationCancel").textContent = isAr ? "إلغاء" : "Cancel";
+    document.getElementById("btnSubmitNotification").textContent =
+      isAr ? "إرسال الإشعار" : "Send Notification";
+
+    const options = {
+      leave: isAr ? "اقتراح إجازة سنوية مدفوعة من 3 إلى 5 أيام" : "Suggest paid annual leave (3–5 consecutive days)",
+      overtime: isAr ? "تقليل الساعات الإضافية وإعادة توزيع عبء العمل" : "Reduce overtime and redistribute the workload",
+      meeting: isAr ? "جدولة اجتماع دعم عاجل مع الموارد البشرية" : "Schedule an immediate HR support meeting",
+      flexible: isAr ? "توفير ساعات عمل مرنة أو فترات راحة إضافية" : "Offer flexible working hours or rest breaks",
+    };
+    document.querySelectorAll("[data-notification-option]").forEach(el => {
+      el.textContent = options[el.dataset.notificationOption];
+    });
+    document.getElementById("topSupportButtonText").textContent =
+      isAr ? "إرسال دعم للموارد البشرية" : "Send HR Support";
+    document.getElementById("notificationModal").classList.add("show");
+  }
+
+  function selectNotificationEmployee(userId) {
+    const emp = allEmployees.find(e => e.user_id === parseInt(userId));
+    if (!emp) {
+      document.getElementById("notificationUserId").value = "";
+      document.getElementById("notificationMessage").value = "";
+      return;
+    }
+
+    const isAr = i18n.lang() === "ar";
+    document.getElementById("notificationUserId").value = emp.user_id;
+    document.getElementById("notificationEmployeeInfo").innerHTML =
+      `<strong>${escapeHTML(emp.name)}</strong> • ${escapeHTML(emp.employee_id)}<br>` +
+      `<span style="color:#942738;font-weight:800;">${isAr ? "مستوى الإرهاق المرتفع" : "High burnout level"} — ${emp.risk_score}%</span>`;
+    document.getElementById("notificationMessage").value = isAr
+      ? `مرحباً ${emp.name}، أظهر تقييمك مستوى إرهاق مرتفعاً. نود دعمك وتقليل عبء العمل عنك. يرجى التواصل مع الموارد البشرية لتحديد الحل المناسب لك.`
+      : `Hi ${emp.name}, your assessment indicates a high burnout level. We would like to support you and reduce your workload. Please contact HR to arrange the most suitable action.`;
   }
 
   // Close modals on backdrop click
@@ -355,7 +456,7 @@
 
     document.getElementById("tableContainer").innerHTML = `
       <div class="table-wrap">
-        <table>
+        <table class="employees-table">
           <thead>
             <tr>
               <th data-i18n="emp_col_id">${i18n.t("emp_col_id")}</th>
@@ -388,6 +489,49 @@
       pag.appendChild(btn);
     }
   }
+
+  document.getElementById("notificationForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("btnSubmitNotification");
+    const userIdValue = document.getElementById("notificationUserId").value;
+    if (!userIdValue) {
+      alert(i18n.lang() === "ar" ? "يرجى اختيار موظف أولاً." : "Please select an employee first.");
+      return;
+    }
+    const userId = parseInt(userIdValue);
+    const emp = allEmployees.find(e => e.user_id === userId);
+    const isAr = i18n.lang() === "ar";
+    const selected = Array.from(document.querySelectorAll("#notificationSuggestions input:checked"))
+      .map(input => input.nextElementSibling.textContent);
+    let message = document.getElementById("notificationMessage").value.trim();
+    if (selected.length) {
+      message += `\n\n${isAr ? "الحلول المقترحة:" : "Suggested actions:"}\n• ${selected.join("\n• ")}`;
+    }
+
+    btn.disabled = true;
+    try {
+      const res = await fetch(`${API}/notifications/${userId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: isAr ? "تنبيه دعم الموارد البشرية" : "HR Support Notification",
+          message,
+        })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(typeof err.detail === "string" ? err.detail : "Failed to send notification");
+      }
+      closeModal("notificationModal");
+      showToast(isAr
+        ? `تم إرسال الإشعار إلى ${emp ? emp.name : "الموظف"}`
+        : `Notification sent to ${emp ? emp.name : "employee"}`, "success");
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   // Handle Add Employee Form
   document.getElementById("addEmployeeForm").addEventListener("submit", async (e) => {
@@ -549,7 +693,11 @@
   }
 
   // Re-render table headers on language change
-  document.addEventListener("langchange", renderTable);
+  document.addEventListener("langchange", () => {
+    document.getElementById("topSupportButtonText").textContent =
+      i18n.lang() === "ar" ? "إرسال دعم للموارد البشرية" : "Send HR Support";
+    renderTable();
+  });
 
   loadEmployees();
 </script>

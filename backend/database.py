@@ -89,6 +89,20 @@ class Assessment(Base):
     user = relationship("User", back_populates="assessments")
 
 
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(200), nullable=False)
+    message = Column(Text, nullable=False)
+    assessment_id = Column(Integer, ForeignKey("assessments.id", ondelete="SET NULL"), nullable=True)
+    risk_score = Column(Integer, nullable=True)
+    risk_level = Column(String(20), nullable=True)
+    read = Column(Integer, default=0, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
 # ── DB Initialization & Seed ──────────────────────────────────────────────────
 def init_db():
     Base.metadata.create_all(bind=engine)

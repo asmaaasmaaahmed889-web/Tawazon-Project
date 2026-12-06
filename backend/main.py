@@ -44,7 +44,7 @@ from sqlalchemy.orm import Session
 ROOT = Path(__file__).parent
 sys.path.insert(0, str(ROOT))
 
-from database import init_db, SessionLocal, User, Assessment, hash_password, verify_password
+from database import init_db, SessionLocal, User, Assessment, Notification, hash_password, verify_password
 from risk import compute_risk
 from explain import get_top_reasons
 from survey_loader import load_combined_workforce
@@ -212,6 +212,23 @@ class AssessmentResponse(BaseModel):
     workload_probability: float
     sentiment_risk: float
     top_reasons: List[str]
+    created_at: str
+
+
+class NotificationRequest(BaseModel):
+    title: str = Field(..., min_length=2, max_length=200)
+    message: str = Field(..., min_length=5, max_length=4000)
+
+
+class NotificationResponse(BaseModel):
+    id: int
+    user_id: int
+    title: str
+    message: str
+    assessment_id: Optional[int] = None
+    risk_score: Optional[int] = None
+    risk_level: Optional[str] = None
+    read: bool
     created_at: str
 
 
@@ -466,6 +483,78 @@ def get_user_assessment_history(user_id: int, db: Session = Depends(get_db)):
             created_at=a.created_at.strftime("%Y-%m-%d %H:%M"),
         ))
     return results
+
+
+@app.post("/notifications/{user_id}", response_model=NotificationResponse, tags=["Notifications"])
+def send_notification(user_id: int, req: NotificationRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.id == user_id, User.role == "employee").first()
+    if not user:
+        raise HTTPException(status_code=404, detail="الموظف غير موجود")
+
+    latest = user.assessments[0] if user.assessments else None
+    notification = Notification(
+        user_id=user.id,
+        title=req.title,
+        message=req.message,
+        assessment_id=latest.id if latest else None,
+        risk_score=latest.risk_score if latest else None,
+        risk_level=latest.level if latest else None,
+    )
+    db.add(notification)
+    db.commit()
+    db.refresh(notification)
+
+    return NotificationResponse(
+        id=notification.id,
+        user_id=notification.user_id,
+        title=notification.title,
+        message=notification.message,
+        assessment_id=notification.assessment_id,
+        risk_score=notification.risk_score,
+        risk_level=notification.risk_level,
+        read=bool(notification.read),
+        created_at=notification.created_at.strftime("%Y-%m-%d %H:%M"),
+    )
+
+
+@app.get("/notifications/{user_id}", response_model=List[NotificationResponse], tags=["Notifications"])
+def get_notifications(user_id: int, db: Session = Depends(get_db)):
+    rows = db.query(Notification).filter(Notification.user_id == user_id).order_by(Notification.created_at.desc()).all()
+    return [
+        NotificationResponse(
+            id=n.id,
+            user_id=n.user_id,
+            title=n.title,
+            message=n.message,
+            assessment_id=n.assessment_id,
+            risk_score=n.risk_score,
+            risk_level=n.risk_level,
+            read=bool(n.read),
+            created_at=n.created_at.strftime("%Y-%m-%d %H:%M"),
+        )
+        for n in rows
+    ]
+
+
+@app.post("/notifications/{notification_id}/read", response_model=NotificationResponse, tags=["Notifications"])
+def mark_notification_read(notification_id: int, db: Session = Depends(get_db)):
+    notification = db.query(Notification).filter(Notification.id == notification_id).first()
+    if not notification:
+        raise HTTPException(status_code=404, detail="الإشعار غير موجود")
+    notification.read = 1
+    db.commit()
+    db.refresh(notification)
+    return NotificationResponse(
+        id=notification.id,
+        user_id=notification.user_id,
+        title=notification.title,
+        message=notification.message,
+        assessment_id=notification.assessment_id,
+        risk_score=notification.risk_score,
+        risk_level=notification.risk_level,
+        read=True,
+        created_at=notification.created_at.strftime("%Y-%m-%d %H:%M"),
+    )
 
 
 # ── Admin Dashboard & Employees Endpoints ─────────────────────────────────────

@@ -16,7 +16,6 @@
     <a href="index.html" class="nav-brand"><img src="assets/logo.png" alt="Tawazon Logo" class="brand-logo-img" /><span class="brand-name"><span class="brand-tawa">Tawa</span><span class="brand-zon">zon</span></span></a>
     <a href="index.html"           data-i18n="nav_dashboard">Dashboard</a>
     <a href="employees.html"       data-i18n="nav_employees">Employees</a>
-    <a href="assess.html"          data-i18n="nav_assessment" class="active">New Assessment</a>
   </div>
   <div class="nav-end">
     <button class="lang-btn" onclick="i18n.toggle()"><span class="nav-btn-icon">🌐</span> <span>العربية</span></button>
@@ -25,9 +24,33 @@
 </nav>
 
 <main>
-  <h1 class="page-title" data-i18n="assess_title">🧪 New Burnout Risk Assessment</h1>
+  <div class="assessment-intro">
+    <div>
+      <strong data-i18n="assess_title">🧪 New Burnout Risk Assessment</strong>
+      <p data-i18n="assess_subtitle">Complete the workplace indicators to generate an instant risk overview.</p>
+    </div>
+  </div>
 
-  <div class="card">
+  <div id="employeeNotificationBanner" style="display:none;margin-bottom:1.25rem;padding:1rem 1.25rem;background:#fff7ed;border:1px solid #fed7aa;border-left:6px solid #c2410c;border-radius:10px;">
+    <div style="display:flex;justify-content:space-between;gap:1rem;align-items:flex-start;flex-wrap:wrap;">
+      <div style="flex:1;min-width:260px;">
+        <h3 id="employeeNotificationTitle" style="margin:0 0 .35rem;font-size:1rem;"></h3>
+        <p id="employeeNotificationMessage" style="margin:0;color:#334155;white-space:pre-line;line-height:1.6;"></p>
+      </div>
+      <button type="button" class="btn-action" id="employeeNotificationRead" onclick="markLatestNotificationRead()">Mark as read</button>
+    </div>
+  </div>
+
+  <div class="assessment-layout">
+    <aside class="assessment-side-panel">
+      <span class="assessment-side-kicker" data-i18n="assess_private_mode">Private assessment</span>
+      <h2 data-i18n="assess_side_title">A clearer view of workplace wellbeing</h2>
+      <p data-i18n="assess_side_text">Enter the work indicators below. The model returns an instant risk level and personalized action points.</p>
+      <div class="assessment-step"><span>01</span><div><strong data-i18n="assess_step_one">Workload</strong><small data-i18n="assess_step_one_text">Hours, overtime and tasks</small></div></div>
+      <div class="assessment-step"><span>02</span><div><strong data-i18n="assess_step_two">Attendance</strong><small data-i18n="assess_step_two_text">Absences and late arrivals</small></div></div>
+      <div class="assessment-step"><span>03</span><div><strong data-i18n="assess_step_three">Recovery</strong><small data-i18n="assess_step_three_text">Annual leave and rest</small></div></div>
+    </aside>
+    <div class="card surface-card assessment-form-card">
     <form id="assessForm" novalidate>
       <div class="form-grid">
 
@@ -144,6 +167,7 @@
     </div>
 
   </div>
+  </div>
 </main>
 
 <script src="js/config.js"></script>
@@ -163,6 +187,43 @@
               late_arrivals_month:0, tasks_assigned:12, vacation_days_last_year:20,
  },
   };
+
+   let latestUnreadNotification = null;
+
+   async function loadEmployeeNotifications() {
+     const user = AUTH.getUser();
+     if (!user || user.role !== "employee") return;
+
+     try {
+       const res = await fetch(`${API}/notifications/${user.id}`);
+       if (!res.ok) return;
+       const notifications = await res.json();
+       latestUnreadNotification = notifications.find(n => !n.read) || null;
+       if (!latestUnreadNotification) return;
+
+       const isAr = i18n.lang() === "ar";
+       document.getElementById("employeeNotificationTitle").textContent =
+         latestUnreadNotification.title || (isAr ? "إشعار دعم من الموارد البشرية" : "HR support notification");
+       document.getElementById("employeeNotificationMessage").textContent =
+         latestUnreadNotification.message;
+       document.getElementById("employeeNotificationRead").textContent =
+         isAr ? "تمت القراءة" : "Mark as read";
+       document.getElementById("employeeNotificationBanner").style.display = "block";
+     } catch (err) {
+       console.error("Could not load HR notifications", err);
+     }
+   }
+
+   async function markLatestNotificationRead() {
+     if (!latestUnreadNotification) return;
+     try {
+       await fetch(`${API}/notifications/${latestUnreadNotification.id}/read`, { method: "POST" });
+       document.getElementById("employeeNotificationBanner").style.display = "none";
+       latestUnreadNotification = null;
+     } catch (err) {
+       console.error("Could not mark notification as read", err);
+     }
+   }
 
   function fillExample(type) {
     const ex = EXAMPLES[type];
@@ -323,6 +384,8 @@
       }
     }
   });
+
+  loadEmployeeNotifications();
 </script>
 
 </body>
