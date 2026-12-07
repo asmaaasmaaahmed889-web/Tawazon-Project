@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <script src="js/theme.js"></script>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -19,6 +20,7 @@
   </div>
   <div class="nav-end">
     <button class="lang-btn" onclick="i18n.toggle()"><span class="nav-btn-icon">🌐</span> <span>العربية</span></button>
+    <button class="theme-btn" type="button" data-theme-toggle><span class="theme-btn-label">Dark mode</span></button>
     <button class="btn-nav-logout" onclick="AUTH.logout()"><span class="nav-btn-icon">🚪</span> <span>Logout</span></button>
   </div>
 </nav>
@@ -225,14 +227,14 @@
             <option value="">Select a high-risk employee...</option>
           </select>
         </div>
-        <div id="notificationEmployeeInfo" style="padding:.85rem 1rem;background:#FDF2F4;border:1px solid #F8D0D8;border-radius:8px;margin-bottom:1rem;"></div>
+        <div id="notificationEmployeeInfo"></div>
         <div class="form-group">
           <label id="notificationSuggestionsLabel">Suggested support actions</label>
           <div id="notificationSuggestions" style="display:flex;flex-direction:column;gap:.65rem;">
-            <label style="display:flex;gap:.6rem;align-items:flex-start;"><input type="checkbox" value="leave" /> <span data-notification-option="leave">Suggest paid annual leave (3–5 consecutive days)</span></label>
-            <label style="display:flex;gap:.6rem;align-items:flex-start;"><input type="checkbox" value="overtime" /> <span data-notification-option="overtime">Reduce overtime and redistribute the workload</span></label>
-            <label style="display:flex;gap:.6rem;align-items:flex-start;"><input type="checkbox" value="meeting" /> <span data-notification-option="meeting">Schedule an immediate HR support meeting</span></label>
-            <label style="display:flex;gap:.6rem;align-items:flex-start;"><input type="checkbox" value="flexible" /> <span data-notification-option="flexible">Offer flexible working hours or rest breaks</span></label>
+            <label><input type="checkbox" value="leave" /> <span data-notification-option="leave">Suggest paid annual leave (3–5 consecutive days)</span></label>
+            <label><input type="checkbox" value="overtime" /> <span data-notification-option="overtime">Reduce overtime and redistribute the workload</span></label>
+            <label><input type="checkbox" value="meeting" /> <span data-notification-option="meeting">Schedule an immediate HR support meeting</span></label>
+            <label><input type="checkbox" value="flexible" /> <span data-notification-option="flexible">Offer flexible working hours or rest breaks</span></label>
           </div>
         </div>
         <div class="form-group" style="margin-top:1rem;">
@@ -248,6 +250,46 @@
   </div>
 </div>
 
+<!-- ── Modal: Employee leave history ─────────────────────── -->
+<div class="modal-backdrop" id="leaveHistoryModal">
+  <div class="modal-dialog leave-history-dialog">
+    <div class="modal-header">
+      <h3 id="leaveHistoryTitle">Leave history</h3>
+      <button class="modal-close" type="button" onclick="closeModal('leaveHistoryModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form id="leaveHistoryForm" class="leave-entry-form">
+        <div class="leave-entry-dates">
+          <div class="form-group">
+            <label for="leaveStartDate" data-i18n="emp_leave_start">Start date</label>
+            <input id="leaveStartDate" name="start_date" type="date" required />
+          </div>
+          <div class="form-group">
+            <label for="leaveEndDate" data-i18n="emp_leave_end">End date</label>
+            <input id="leaveEndDate" name="end_date" type="date" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="leaveType" data-i18n="emp_leave_type">Leave type</label>
+          <select id="leaveType" name="leave_type" required>
+            <option value="annual" data-i18n="emp_leave_annual">Annual</option>
+            <option value="sick" data-i18n="emp_leave_sick">Sick</option>
+            <option value="other" data-i18n="emp_leave_other">Other</option>
+          </select>
+        </div>
+        <p id="leaveFormError" class="notification-response-error" role="alert" style="display:none;"></p>
+        <button id="leaveSubmitButton" type="submit" class="btn-primary">
+          <span data-i18n="emp_leave_save">Add leave record</span>
+        </button>
+      </form>
+      <section class="leave-history-section" aria-live="polite">
+        <h4 data-i18n="emp_leave_history_title">Leave history</h4>
+        <div id="leaveHistoryList"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
 <script src="js/config.js"></script>
 <script src="js/app.js"></script>
 <script src="js/i18n.js"></script>
@@ -257,6 +299,8 @@
   let allEmployees = [];
   let currentPage  = 1;
   let pageSize     = 100;
+  let activeLeaveEmployee = null;
+  let employeeLeaveRecords = [];
 
   function showToast(msg, type = "success") {
     const container = document.getElementById("toastContainer");
@@ -300,6 +344,123 @@
   function closeModal(modalId) {
     document.getElementById(modalId).classList.remove("show");
   }
+
+  function formatLeaveDate(value) {
+    const [year, month, day] = value.split("-").map(Number);
+    return new Date(year, month - 1, day).toLocaleDateString(i18n.lang());
+  }
+
+  function formatLeaveDuration(days) {
+    if (i18n.lang() !== "ar") return `${days} ${i18n.t("emp_leave_days")}`;
+    const plural = new Intl.PluralRules("ar").select(days);
+    const unit = {
+      zero: "يوم",
+      one: "يوم",
+      two: "يومان",
+      few: "أيام",
+      many: "يوماً",
+      other: "يوم",
+    }[plural];
+    return `${days} ${unit}`;
+  }
+
+  function renderEmployeeLeaveHistory() {
+    const list = document.getElementById("leaveHistoryList");
+    if (!employeeLeaveRecords.length) {
+      list.innerHTML = `<p class="leave-history-empty">${i18n.t("emp_leave_empty")}</p>`;
+      return;
+    }
+
+    const leaveTypes = {
+      annual: "emp_leave_annual",
+      sick: "emp_leave_sick",
+      other: "emp_leave_other",
+    };
+    list.innerHTML = employeeLeaveRecords.map(leave => `
+      <article class="leave-history-item">
+        <div>
+          <strong>${i18n.t(leaveTypes[leave.leave_type])}</strong>
+          <span>${formatLeaveDate(leave.start_date)} – ${formatLeaveDate(leave.end_date)}</span>
+        </div>
+        <span class="leave-history-duration">${formatLeaveDuration(leave.duration_days)}</span>
+      </article>
+    `).join("");
+  }
+
+  async function loadEmployeeLeaveHistory() {
+    const list = document.getElementById("leaveHistoryList");
+    list.innerHTML = `<p class="leave-history-empty">${i18n.t("emp_leave_loading")}</p>`;
+    try {
+      const res = await fetch(`${API}/employees/${activeLeaveEmployee.user_id}/leaves`);
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        throw new Error(typeof error.detail === "string" ? error.detail : `HTTP ${res.status}`);
+      }
+      employeeLeaveRecords = await res.json();
+      renderEmployeeLeaveHistory();
+    } catch (err) {
+      console.error("Could not load employee leave history", err);
+      list.innerHTML = `<p class="leave-history-error">${i18n.t("emp_leave_load_error")} ${escapeHTML(err.message)}</p>`;
+    }
+  }
+
+  async function openEmployeeLeaveHistory(userId) {
+    activeLeaveEmployee = allEmployees.find(employee => employee.user_id === userId);
+    if (!activeLeaveEmployee) return;
+
+    employeeLeaveRecords = [];
+    document.getElementById("leaveHistoryTitle").textContent =
+      `${i18n.t("emp_leave_history_title")} — ${activeLeaveEmployee.name}`;
+    document.getElementById("leaveHistoryForm").reset();
+    document.getElementById("leaveFormError").style.display = "none";
+    document.getElementById("leaveHistoryModal").classList.add("show");
+    await loadEmployeeLeaveHistory();
+  }
+
+  document.getElementById("leaveHistoryForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!activeLeaveEmployee) return;
+
+    const form = event.currentTarget;
+    const startDate = form.elements.start_date.value;
+    const endDate = form.elements.end_date.value;
+    const error = document.getElementById("leaveFormError");
+    const submitButton = document.getElementById("leaveSubmitButton");
+    error.style.display = "none";
+    if (endDate < startDate) {
+      error.textContent = i18n.t("emp_leave_invalid_dates");
+      error.style.display = "block";
+      return;
+    }
+
+    submitButton.disabled = true;
+    try {
+      const res = await fetch(`${API}/employees/${activeLeaveEmployee.user_id}/leaves`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          start_date: startDate,
+          end_date: endDate,
+          leave_type: form.elements.leave_type.value,
+        }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(typeof result.detail === "string" ? result.detail : `HTTP ${res.status}`);
+      }
+
+      employeeLeaveRecords.unshift(result);
+      renderEmployeeLeaveHistory();
+      form.reset();
+      showToast(i18n.t("emp_leave_save_success"), "success");
+    } catch (err) {
+      console.error("Could not save employee leave record", err);
+      error.textContent = `${i18n.t("emp_leave_save_error")} ${err.message}`;
+      error.style.display = "block";
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
 
   function openSupportModal() {
     const isAr = i18n.lang() === "ar";
@@ -355,7 +516,7 @@
     document.getElementById("notificationUserId").value = emp.user_id;
     document.getElementById("notificationEmployeeInfo").innerHTML =
       `<strong>${escapeHTML(emp.name)}</strong> • ${escapeHTML(emp.employee_id)}<br>` +
-      `<span style="color:#942738;font-weight:800;">${isAr ? "مستوى الإرهاق المرتفع" : "High burnout level"} — ${emp.risk_score}%</span>`;
+      `<span class="notification-employee-risk">${isAr ? "مستوى الإرهاق المرتفع" : "High burnout level"} — ${emp.risk_score}%</span>`;
     document.getElementById("notificationMessage").value = isAr
       ? `مرحباً ${emp.name}، أظهر تقييمك مستوى إرهاق مرتفعاً. نود دعمك وتقليل عبء العمل عنك. يرجى التواصل مع الموارد البشرية لتحديد الحل المناسب لك.`
       : `Hi ${emp.name}, your assessment indicates a high burnout level. We would like to support you and reduce your workload. Please contact HR to arrange the most suitable action.`;
@@ -379,6 +540,29 @@
       document.getElementById("empError").classList.add("show");
       document.getElementById("tableContainer").innerHTML =
         `<p style="padding:1rem;color:#942738;">${i18n.t("emp_api_error")}</p>`;
+    }
+  }
+
+  async function refreshSupportResponses() {
+    if (document.visibilityState !== "visible") return;
+    try {
+      const res = await fetch(`${API}/employees?limit=2000`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const latestEmployees = await res.json();
+      const statusesByUserId = new Map(
+        latestEmployees.map(employee => [employee.user_id, employee.latest_support_status])
+      );
+      let changed = false;
+      allEmployees.forEach(employee => {
+        const latestStatus = statusesByUserId.get(employee.user_id);
+        if (latestStatus !== undefined && latestStatus !== employee.latest_support_status) {
+          employee.latest_support_status = latestStatus;
+          changed = true;
+        }
+      });
+      if (changed) renderTable();
+    } catch (err) {
+      console.error("Could not refresh employee support responses", err);
     }
   }
 
@@ -412,6 +596,18 @@
       return;
     }
 
+    const columnLabels = {
+      id: i18n.t("emp_col_id"),
+      name: i18n.t("emp_col_name"),
+      hours: i18n.t("emp_col_hours"),
+      overtime: i18n.t("emp_col_ot"),
+      absences: i18n.t("emp_col_abs"),
+      tasks: i18n.t("emp_col_tasks"),
+      score: i18n.t("emp_col_score"),
+      level: i18n.t("emp_col_level"),
+      actions: i18n.t("emp_col_actions"),
+    };
+
     const rows = slice.map(e => {
       const isAr = typeof i18n !== "undefined" && i18n.lang() === "ar";
       let genderStr = "";
@@ -424,24 +620,34 @@
       }
       const ageStr = e.age ? `${e.age} ${isAr ? "سنة" : "yrs"}` : "";
       const metaLine = [genderStr, ageStr].filter(Boolean).join(" • ");
+      const supportStatusKeys = {
+        pending: "emp_support_response_pending",
+        accepted: "emp_support_response_accepted",
+        declined: "emp_support_response_declined",
+      };
+      const supportStatusKey = supportStatusKeys[e.latest_support_status];
 
       return `
       <tr>
-        <td><strong>${escapeHTML(e.employee_id)}</strong></td>
-        <td class="col-name">
+        <td data-label="${escapeHTML(columnLabels.id)}"><strong>${escapeHTML(e.employee_id)}</strong></td>
+        <td class="col-name" data-label="${escapeHTML(columnLabels.name)}">
           <div class="emp-name-title">${escapeHTML(e.name || "—")}</div>
           <div class="emp-name-sub">
             <span>@${escapeHTML(e.username)}</span>
             ${metaLine ? `<span>• ${escapeHTML(metaLine)}</span>` : ""}
           </div>
+          ${supportStatusKey ? `<div class="support-response-status ${escapeHTML(e.latest_support_status)}">${i18n.t(supportStatusKey)}</div>` : ""}
+          <button type="button" class="leave-history-button" onclick="openEmployeeLeaveHistory(${e.user_id})">
+            <span aria-hidden="true">🗓️</span> ${i18n.t("emp_leave_history")}
+          </button>
         </td>
-        <td>${e.avg_daily_hours != null ? `${e.avg_daily_hours.toFixed(1)}h` : '<span style="color:var(--muted);">—</span>'}</td>
-        <td>${e.overtime_hours_week != null ? `${e.overtime_hours_week.toFixed(1)}h` : '<span style="color:var(--muted);">—</span>'}</td>
-        <td>${e.absence_days_month != null ? `${e.absence_days_month}d` : '<span style="color:var(--muted);">—</span>'}</td>
-        <td>${e.tasks_assigned != null ? e.tasks_assigned : '<span style="color:var(--muted);">—</span>'}</td>
-        <td>${scoreBarHTML(e.risk_score, e.level)}</td>
-        <td>${badgeHTML(e.level)}</td>
-        <td class="col-actions">
+        <td data-label="${escapeHTML(columnLabels.hours)}">${e.avg_daily_hours != null ? `${e.avg_daily_hours.toFixed(1)}h` : '<span style="color:var(--muted);">—</span>'}</td>
+        <td data-label="${escapeHTML(columnLabels.overtime)}">${e.overtime_hours_week != null ? `${e.overtime_hours_week.toFixed(1)}h` : '<span style="color:var(--muted);">—</span>'}</td>
+        <td data-label="${escapeHTML(columnLabels.absences)}">${e.absence_days_month != null ? `${e.absence_days_month}d` : '<span style="color:var(--muted);">—</span>'}</td>
+        <td data-label="${escapeHTML(columnLabels.tasks)}">${e.tasks_assigned != null ? e.tasks_assigned : '<span style="color:var(--muted);">—</span>'}</td>
+        <td data-label="${escapeHTML(columnLabels.score)}">${scoreBarHTML(e.risk_score, e.level)}</td>
+        <td data-label="${escapeHTML(columnLabels.level)}">${badgeHTML(e.level)}</td>
+        <td class="col-actions" data-label="${escapeHTML(columnLabels.actions)}">
           <div class="actions-wrap">
             <button class="btn-action edit" onclick="openEditModal(${e.user_id})" title="${i18n.t("emp_btn_edit")}">
               ✏️ ${i18n.t("emp_btn_edit")}
@@ -455,8 +661,19 @@
     }).join("");
 
     document.getElementById("tableContainer").innerHTML = `
-      <div class="table-wrap">
+      <div class="table-wrap employee-table-wrap">
         <table class="employees-table">
+          <colgroup>
+            <col class="employee-id-column" />
+            <col class="employee-name-column" />
+            <col class="daily-hours-column" />
+            <col class="overtime-column" />
+            <col class="absences-column" />
+            <col class="tasks-column" />
+            <col class="score-column" />
+            <col class="risk-column" />
+            <col class="actions-column" />
+          </colgroup>
           <thead>
             <tr>
               <th data-i18n="emp_col_id">${i18n.t("emp_col_id")}</th>
@@ -465,7 +682,7 @@
               <th data-i18n="emp_col_ot">${i18n.t("emp_col_ot")}</th>
               <th data-i18n="emp_col_abs">${i18n.t("emp_col_abs")}</th>
               <th data-i18n="emp_col_tasks">${i18n.t("emp_col_tasks")}</th>
-              <th style="min-width:125px;" data-i18n="emp_col_score">${i18n.t("emp_col_score")}</th>
+              <th data-i18n="emp_col_score">${i18n.t("emp_col_score")}</th>
               <th data-i18n="emp_col_level">${i18n.t("emp_col_level")}</th>
               <th class="col-actions" data-i18n="emp_col_actions">${i18n.t("emp_col_actions")}</th>
             </tr>
@@ -521,6 +738,10 @@
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(typeof err.detail === "string" ? err.detail : "Failed to send notification");
+      }
+      if (emp) {
+        emp.latest_support_status = "pending";
+        renderTable();
       }
       closeModal("notificationModal");
       showToast(isAr
@@ -697,9 +918,16 @@
     document.getElementById("topSupportButtonText").textContent =
       i18n.lang() === "ar" ? "إرسال دعم للموارد البشرية" : "Send HR Support";
     renderTable();
+    if (activeLeaveEmployee) {
+      document.getElementById("leaveHistoryTitle").textContent =
+        `${i18n.t("emp_leave_history_title")} — ${activeLeaveEmployee.name}`;
+      renderEmployeeLeaveHistory();
+    }
   });
+  document.addEventListener("themechange", renderTable);
 
   loadEmployees();
+  window.setInterval(refreshSupportResponses, 30000);
 </script>
 
 </body>

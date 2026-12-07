@@ -9,7 +9,7 @@ Models:
 
 import os
 from datetime import datetime
-from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime, ForeignKey, Text
+from sqlalchemy import create_engine, Column, Date, Integer, String, Float, DateTime, ForeignKey, Text
 from sqlalchemy.orm import declarative_base, sessionmaker, relationship
 from passlib.context import CryptContext
 
@@ -63,6 +63,7 @@ class User(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     assessments = relationship("Assessment", back_populates="user", cascade="all, delete-orphan", order_by="desc(Assessment.created_at)")
+    leave_records = relationship("LeaveRecord", back_populates="user", cascade="all, delete-orphan")
 
 
 class Assessment(Base):
@@ -99,15 +100,34 @@ class Notification(Base):
     assessment_id = Column(Integer, ForeignKey("assessments.id", ondelete="SET NULL"), nullable=True)
     risk_score = Column(Integer, nullable=True)
     risk_level = Column(String(20), nullable=True)
+    notification_type = Column(String(20), nullable=False, default="support", server_default="support")
+    leave_start_date = Column(Date, nullable=True)
+    leave_end_date = Column(Date, nullable=True)
+    leave_type = Column(String(20), nullable=True)
     read = Column(Integer, default=0, nullable=False)
+    response_status = Column(String(20), nullable=True)
+    response_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class LeaveRecord(Base):
+    __tablename__ = "leave_records"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    start_date = Column(Date, nullable=False)
+    end_date = Column(Date, nullable=False)
+    leave_type = Column(String(20), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    user = relationship("User", back_populates="leave_records")
 
 
 # ── DB Initialization & Seed ──────────────────────────────────────────────────
 def init_db():
     Base.metadata.create_all(bind=engine)
 
-    # Lightweight migration for new columns: gender & age
+    # Lightweight migrations for columns added after initial schema creation.
     from sqlalchemy import inspect, text
     with engine.connect() as conn:
         inspector = inspect(engine)
@@ -126,6 +146,32 @@ def init_db():
                 print("[DB] Added 'age' column to users table.")
             except Exception as e:
                 print(f"[DB] Migration note (age): {e}")
+
+        notification_columns = [c["name"] for c in inspector.get_columns("notifications")]
+        if "response_status" not in notification_columns:
+            conn.execute(text("ALTER TABLE notifications ADD COLUMN response_status VARCHAR(20)"))
+            conn.commit()
+            print("[DB] Added 'response_status' column to notifications table.")
+        if "response_at" not in notification_columns:
+            conn.execute(text("ALTER TABLE notifications ADD COLUMN response_at TIMESTAMP"))
+            conn.commit()
+            print("[DB] Added 'response_at' column to notifications table.")
+        if "notification_type" not in notification_columns:
+            conn.execute(text("ALTER TABLE notifications ADD COLUMN notification_type VARCHAR(20) NOT NULL DEFAULT 'support'"))
+            conn.commit()
+            print("[DB] Added 'notification_type' column to notifications table.")
+        if "leave_start_date" not in notification_columns:
+            conn.execute(text("ALTER TABLE notifications ADD COLUMN leave_start_date DATE"))
+            conn.commit()
+            print("[DB] Added 'leave_start_date' column to notifications table.")
+        if "leave_end_date" not in notification_columns:
+            conn.execute(text("ALTER TABLE notifications ADD COLUMN leave_end_date DATE"))
+            conn.commit()
+            print("[DB] Added 'leave_end_date' column to notifications table.")
+        if "leave_type" not in notification_columns:
+            conn.execute(text("ALTER TABLE notifications ADD COLUMN leave_type VARCHAR(20)"))
+            conn.commit()
+            print("[DB] Added 'leave_type' column to notifications table.")
 
     db = SessionLocal()
     try:

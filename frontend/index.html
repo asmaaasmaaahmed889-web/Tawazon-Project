@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <script src="js/theme.js"></script>
   <link rel="stylesheet" href="css/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
 </head>
@@ -21,6 +22,7 @@
   </div>
   <div class="nav-end">
     <button class="lang-btn" onclick="i18n.toggle()"><span class="nav-btn-icon">🌐</span> <span>العربية</span></button>
+    <button class="theme-btn" type="button" data-theme-toggle><span class="theme-btn-label">Dark mode</span></button>
     <button class="btn-nav-logout" onclick="AUTH.logout()"><span class="nav-btn-icon">🚪</span> <span>Logout</span></button>
   </div>
 </nav>
@@ -133,7 +135,7 @@
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
         <h3 style="font-size:1.1rem; font-weight:800;" data-i18n="dash_chart_dist">Risk Level Distribution</h3>
-        <span style="font-size:.78rem; background:#FDF7ED; color:#A05310; border:1px solid #F3DEC2; padding:.2rem .6rem; border-radius:6px; font-weight:700;">Live</span>
+        <span class="chart-live-pill" style="font-size:.78rem; background:#FDF7ED; color:#A05310; border:1px solid #F3DEC2; padding:.2rem .6rem; border-radius:6px; font-weight:700;">Live</span>
       </div>
       <div style="position:relative; height:260px;">
         <canvas id="donutChart"></canvas>
@@ -144,7 +146,7 @@
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
         <h3 style="font-size:1.1rem; font-weight:800;" data-i18n="dash_chart_benchmark">Workload Benchmark by Risk Group</h3>
-        <span style="font-size:.78rem; background:#f8fafc; color:#64748b; padding:.2rem .6rem; border-radius:6px; font-weight:700;">Hours / Wk</span>
+        <span class="chart-hours-pill" style="font-size:.78rem; background:#f8fafc; color:#64748b; padding:.2rem .6rem; border-radius:6px; font-weight:700;">Hours / Wk</span>
       </div>
       <div style="position:relative; height:260px;">
         <canvas id="benchmarkChart"></canvas>
@@ -321,6 +323,28 @@
     const low = i18n.t("emp_filter_low");
     const med = i18n.t("emp_filter_med");
     const hi  = i18n.t("emp_filter_high");
+    const darkMode = document.documentElement.dataset.theme === "dark";
+    const themeColors = getComputedStyle(document.documentElement);
+    const themeColor = (name, fallback) => themeColors.getPropertyValue(name).trim() || fallback;
+    const chartTextColor = darkMode ? themeColor("--text-secondary", "#d1c9ba") : "#33404B";
+    const chartGridColor = darkMode ? themeColor("--border", "#413c32") : "#f1f5f9";
+    const chartColors = darkMode
+      ? {
+          low: themeColor("--risk-low", "#91ad93"),
+          medium: themeColor("--risk-med", "#c9a36d"),
+          high: themeColor("--risk-high", "#d19a8e"),
+          neutral: themeColor("--muted", "#a89f90"),
+          accent: themeColor("--brand-terracotta", "#c39a68"),
+          surface: themeColor("--surface", "#211f1a"),
+        }
+      : {
+          low: "#2A6F55",
+          medium: "#B86B18",
+          high: "#942738",
+          neutral: "#33404B",
+          accent: "#A05310",
+          surface: "#ffffff",
+        };
 
     // Donut Chart
     const donutCtx = document.getElementById("donutChart").getContext("2d");
@@ -331,9 +355,9 @@
         labels: [low, med, hi],
         datasets: [{
           data: [data.low, data.medium, data.high],
-          backgroundColor: ["#2A6F55", "#B86B18", "#942738"],
+          backgroundColor: [chartColors.low, chartColors.medium, chartColors.high],
           borderWidth: 3,
-          borderColor: "#ffffff",
+          borderColor: chartColors.surface,
           hoverOffset: 8,
         }]
       },
@@ -344,7 +368,7 @@
         plugins: {
           legend: {
             position: "bottom",
-            labels: { font: { family: "Cairo, sans-serif", weight: "700" }, padding: 15 }
+            labels: { color: chartTextColor, font: { family: "Cairo, sans-serif", weight: "700" }, padding: 15 }
           },
           tooltip: {
             callbacks: {
@@ -378,13 +402,13 @@
           {
             label: lblDaily,
             data: [lowHours, medHours, hiHours],
-            backgroundColor: "#33404B",
+            backgroundColor: chartColors.neutral,
             borderRadius: 6
           },
           {
             label: lblOt,
             data: [lowOt, medOt, hiOt],
-            backgroundColor: "#A05310",
+            backgroundColor: chartColors.accent,
             borderRadius: 6
           }
         ]
@@ -395,17 +419,18 @@
         plugins: {
           legend: {
             position: "bottom",
-            labels: { font: { family: "Cairo, sans-serif", weight: "600" } }
+            labels: { color: chartTextColor, font: { family: "Cairo, sans-serif", weight: "600" } }
           }
         },
         scales: {
           y: {
             beginAtZero: true,
-            grid: { color: "#f1f5f9" }
+            grid: { color: chartGridColor },
+            ticks: { color: chartTextColor }
           },
           x: {
             grid: { display: false },
-            ticks: { font: { family: "Cairo, sans-serif", weight: "700" } }
+            ticks: { color: chartTextColor, font: { family: "Cairo, sans-serif", weight: "700" } }
           }
         }
       }
@@ -428,6 +453,10 @@
           : `Current overtime average is ${cachedStats.avg_overtime_hours}h/wk. Review the priority watchlist below immediately.`;
       }
     }
+  });
+
+  document.addEventListener("themechange", () => {
+    if (cachedStats) buildCharts(cachedStats);
   });
 
   loadDashboard();

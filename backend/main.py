@@ -30,8 +30,8 @@ import joblib
 import numpy as np
 import pandas as pd
 from pathlib import Path
-from typing import List, Optional
-from datetime import datetime
+from typing import List, Literal, Optional
+from datetime import date, datetime
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Depends, status
@@ -39,12 +39,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 ROOT = Path(__file__).parent
 sys.path.insert(0, str(ROOT))
 
-from database import init_db, SessionLocal, User, Assessment, Notification, hash_password, verify_password
+from database import init_db, SessionLocal, User, Assessment, Notification, LeaveRecord, hash_password, verify_password
 from risk import compute_risk
 from explain import get_top_reasons
 from survey_loader import load_combined_workforce
@@ -220,6 +221,16 @@ class NotificationRequest(BaseModel):
     message: str = Field(..., min_length=5, max_length=4000)
 
 
+class NotificationReplyRequest(BaseModel):
+    response: Literal["accepted", "declined"]
+
+
+class LeaveRecordRequest(BaseModel):
+    start_date: date
+    end_date: date
+    leave_type: Literal["annual", "sick", "other"]
+
+
 class NotificationResponse(BaseModel):
     id: int
     user_id: int
@@ -228,8 +239,23 @@ class NotificationResponse(BaseModel):
     assessment_id: Optional[int] = None
     risk_score: Optional[int] = None
     risk_level: Optional[str] = None
+    notification_type: Literal["support", "leave"] = "support"
+    leave_start_date: Optional[date] = None
+    leave_end_date: Optional[date] = None
+    leave_type: Optional[Literal["annual", "sick", "other"]] = None
     read: bool
+    response_status: Optional[Literal["accepted", "declined"]] = None
+    response_at: Optional[str] = None
     created_at: str
+
+
+class LeaveRecordResponse(BaseModel):
+    id: int
+    user_id: int
+    start_date: date
+    end_date: date
+    leave_type: Literal["annual", "sick", "other"]
+    duration_days: int
 
 
 class EmployeeSummary(BaseModel):
@@ -249,6 +275,38 @@ class EmployeeSummary(BaseModel):
     risk_score: Optional[int] = None
     level: str = "Unassessed"
     last_assessed: str
+    latest_support_status: Optional[Literal["pending", "accepted", "declined"]] = None
+
+
+def _notification_response(notification: Notification) -> NotificationResponse:
+    return NotificationResponse(
+        id=notification.id,
+        user_id=notification.user_id,
+        title=notification.title,
+        message=notification.message,
+        assessment_id=notification.assessment_id,
+        risk_score=notification.risk_score,
+        risk_level=notification.risk_level,
+        notification_type=notification.notification_type or "support",
+        leave_start_date=notification.leave_start_date,
+        leave_end_date=notification.leave_end_date,
+        leave_type=notification.leave_type,
+        read=bool(notification.read),
+        response_status=notification.response_status,
+        response_at=notification.response_at.strftime("%Y-%m-%d %H:%M") if notification.response_at else None,
+        created_at=notification.created_at.strftime("%Y-%m-%d %H:%M"),
+    )
+
+
+def _leave_record_response(leave: LeaveRecord) -> LeaveRecordResponse:
+    return LeaveRecordResponse(
+        id=leave.id,
+        user_id=leave.user_id,
+        start_date=leave.start_date,
+        end_date=leave.end_date,
+        leave_type=leave.leave_type,
+        duration_days=(leave.end_date - leave.start_date).days + 1,
+    )
 
 
 class HighRiskItem(BaseModel):
@@ -499,41 +557,24 @@ def send_notification(user_id: int, req: NotificationRequest, db: Session = Depe
         assessment_id=latest.id if latest else None,
         risk_score=latest.risk_score if latest else None,
         risk_level=latest.level if latest else None,
+        notification_type="support",
     )
     db.add(notification)
     db.commit()
     db.refresh(notification)
 
-    return NotificationResponse(
-        id=notification.id,
-        user_id=notification.user_id,
-        title=notification.title,
-        message=notification.message,
-        assessment_id=notification.assessment_id,
-        risk_score=notification.risk_score,
-        risk_level=notification.risk_level,
-        read=bool(notification.read),
-        created_at=notification.created_at.strftime("%Y-%m-%d %H:%M"),
-    )
+    return _notification_response(notification)
 
 
 @app.get("/notifications/{user_id}", response_model=List[NotificationResponse], tags=["Notifications"])
 def get_notifications(user_id: int, db: Session = Depends(get_db)):
-    rows = db.query(Notification).filter(Notification.user_id == user_id).order_by(Notification.created_at.desc()).all()
-    return [
-        NotificationResponse(
-            id=n.id,
-            user_id=n.user_id,
-            title=n.title,
-            message=n.message,
-            assessment_id=n.assessment_id,
-            risk_score=n.risk_score,
-            risk_level=n.risk_level,
-            read=bool(n.read),
-            created_at=n.created_at.strftime("%Y-%m-%d %H:%M"),
-        )
-        for n in rows
-    ]
+    rows = (
+        db.query(Notification)
+        .filter(Notification.user_id == user_id)
+        .order_by(Notification.created_at.desc(), Notification.id.desc())
+        .all()
+    )
+    return [_notification_response(notification) for notification in rows]
 
 
 @app.post("/notifications/{notification_id}/read", response_model=NotificationResponse, tags=["Notifications"])
@@ -544,17 +585,77 @@ def mark_notification_read(notification_id: int, db: Session = Depends(get_db)):
     notification.read = 1
     db.commit()
     db.refresh(notification)
-    return NotificationResponse(
-        id=notification.id,
-        user_id=notification.user_id,
-        title=notification.title,
-        message=notification.message,
-        assessment_id=notification.assessment_id,
-        risk_score=notification.risk_score,
-        risk_level=notification.risk_level,
-        read=True,
-        created_at=notification.created_at.strftime("%Y-%m-%d %H:%M"),
+    return _notification_response(notification)
+
+
+@app.post("/notifications/{notification_id}/response", response_model=NotificationResponse, tags=["Notifications"])
+def respond_to_notification(
+    notification_id: int,
+    req: NotificationReplyRequest,
+    db: Session = Depends(get_db),
+):
+    notification = db.query(Notification).filter(Notification.id == notification_id).first()
+    if not notification:
+        raise HTTPException(status_code=404, detail="الإشعار غير موجود")
+    if (notification.notification_type or "support") != "support":
+        raise HTTPException(status_code=409, detail="هذا الإشعار لا يتطلب رداً")
+    if notification.response_status is not None:
+        raise HTTPException(status_code=409, detail="تم إرسال رد على هذا الإشعار بالفعل")
+
+    notification.response_status = req.response
+    notification.response_at = datetime.utcnow()
+    notification.read = 1
+    db.commit()
+    db.refresh(notification)
+    return _notification_response(notification)
+
+
+@app.get("/employees/{user_id}/leaves", response_model=List[LeaveRecordResponse], tags=["Admin"])
+def get_employee_leaves(user_id: int, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.id == user_id, User.role == "employee").first()
+    if not user:
+        raise HTTPException(status_code=404, detail="الموظف غير موجود")
+
+    leaves = (
+        db.query(LeaveRecord)
+        .filter(LeaveRecord.user_id == user_id)
+        .order_by(LeaveRecord.start_date.desc(), LeaveRecord.id.desc())
+        .all()
     )
+    return [_leave_record_response(leave) for leave in leaves]
+
+
+@app.post("/employees/{user_id}/leaves", response_model=LeaveRecordResponse, status_code=201, tags=["Admin"])
+def create_employee_leave(
+    user_id: int,
+    req: LeaveRecordRequest,
+    db: Session = Depends(get_db),
+):
+    user = db.query(User).filter(User.id == user_id, User.role == "employee").first()
+    if not user:
+        raise HTTPException(status_code=404, detail="الموظف غير موجود")
+    if req.end_date < req.start_date:
+        raise HTTPException(status_code=422, detail="تاريخ نهاية الإجازة يجب أن يكون بعد تاريخ بدايتها")
+
+    leave = LeaveRecord(
+        user_id=user_id,
+        start_date=req.start_date,
+        end_date=req.end_date,
+        leave_type=req.leave_type,
+    )
+    db.add(leave)
+    db.add(Notification(
+        user_id=user.id,
+        title="Leave recorded",
+        message="A leave record was added to your employee profile.",
+        notification_type="leave",
+        leave_start_date=req.start_date,
+        leave_end_date=req.end_date,
+        leave_type=req.leave_type,
+    ))
+    db.commit()
+    db.refresh(leave)
+    return _leave_record_response(leave)
 
 
 # ── Admin Dashboard & Employees Endpoints ─────────────────────────────────────
@@ -568,6 +669,21 @@ def get_employees(
 ):
     users = db.query(User).filter(User.role == "employee").order_by(User.id.desc()).all()
     results = []
+    latest_support_status = {}
+
+    if users:
+        notification_rows = (
+            db.query(Notification.user_id, Notification.response_status, Notification.read)
+            .filter(Notification.user_id.in_([user.id for user in users]))
+            .filter(or_(Notification.notification_type == "support", Notification.notification_type.is_(None)))
+            .order_by(Notification.created_at.desc(), Notification.id.desc())
+            .all()
+        )
+        for user_id, response_status, is_read in notification_rows:
+            latest_support_status.setdefault(
+                user_id,
+                response_status or ("pending" if not is_read else None),
+            )
 
     for u in users:
         latest = u.assessments[0] if u.assessments else None
@@ -620,6 +736,7 @@ def get_employees(
             risk_score=score,
             level=lvl,
             last_assessed=assessed_at,
+            latest_support_status=latest_support_status.get(u.id),
         ))
 
     if limit is not None:

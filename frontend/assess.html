@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <script src="js/theme.js"></script>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -19,6 +20,7 @@
   </div>
   <div class="nav-end">
     <button class="lang-btn" onclick="i18n.toggle()"><span class="nav-btn-icon">🌐</span> <span>العربية</span></button>
+    <button class="theme-btn" type="button" data-theme-toggle><span class="theme-btn-label">Dark mode</span></button>
     <button class="btn-nav-logout" onclick="AUTH.logout()"><span class="nav-btn-icon">🚪</span> <span>Logout</span></button>
   </div>
 </nav>
@@ -37,8 +39,15 @@
         <h3 id="employeeNotificationTitle" style="margin:0 0 .35rem;font-size:1rem;"></h3>
         <p id="employeeNotificationMessage" style="margin:0;color:#334155;white-space:pre-line;line-height:1.6;"></p>
       </div>
-      <button type="button" class="btn-action" id="employeeNotificationRead" onclick="markLatestNotificationRead()">Mark as read</button>
+      <div class="notification-response-actions" id="employeeNotificationActions">
+          <div id="employeeSupportResponseActions" class="notification-response-actions">
+            <button type="button" class="btn-primary" onclick="respondToLatestNotification('accepted')" data-i18n="notification_accept_support">Accept support</button>
+            <button type="button" class="btn-secondary" onclick="respondToLatestNotification('declined')" data-i18n="notification_decline_support">Decline support</button>
+          </div>
+          <button type="button" class="btn-secondary" id="employeeNotificationRead" onclick="markLatestNotificationRead()" data-i18n="notification_mark_read" style="display:none;">Mark as read</button>
+      </div>
     </div>
+    <p id="employeeNotificationError" class="notification-response-error" role="alert" style="display:none;"></p>
   </div>
 
   <div class="assessment-layout">
@@ -190,25 +199,47 @@
 
    let latestUnreadNotification = null;
 
+   function formatNotificationDate(value) {
+     const [year, month, day] = value.split("-").map(Number);
+     return new Date(year, month - 1, day).toLocaleDateString(i18n.lang());
+   }
+
+   function renderLatestEmployeeNotification() {
+     if (!latestUnreadNotification) return;
+     const isLeave = latestUnreadNotification.notification_type === "leave";
+     const leaveTypeKey = `notification_leave_${latestUnreadNotification.leave_type}`;
+     const leaveType = isLeave ? i18n.t(leaveTypeKey) : "";
+
+     document.getElementById("employeeNotificationTitle").textContent = isLeave
+       ? i18n.t("notification_leave_title")
+       : latestUnreadNotification.title || i18n.t("notification_support_title");
+     document.getElementById("employeeNotificationMessage").textContent =
+       isLeave && latestUnreadNotification.leave_start_date && latestUnreadNotification.leave_end_date
+         ? i18n.t("notification_leave_message")
+             .replace("{type}", leaveType)
+             .replace("{start}", formatNotificationDate(latestUnreadNotification.leave_start_date))
+             .replace("{end}", formatNotificationDate(latestUnreadNotification.leave_end_date))
+         : latestUnreadNotification.message;
+     document.getElementById("employeeSupportResponseActions").style.display = isLeave ? "none" : "flex";
+     document.getElementById("employeeNotificationRead").style.display = isLeave ? "inline-flex" : "none";
+     document.getElementById("employeeNotificationError").style.display = "none";
+     document.getElementById("employeeNotificationBanner").style.display = "block";
+   }
+
    async function loadEmployeeNotifications() {
      const user = AUTH.getUser();
      if (!user || user.role !== "employee") return;
 
      try {
        const res = await fetch(`${API}/notifications/${user.id}`);
-       if (!res.ok) return;
+       if (!res.ok) throw new Error(`HTTP ${res.status}`);
        const notifications = await res.json();
        latestUnreadNotification = notifications.find(n => !n.read) || null;
-       if (!latestUnreadNotification) return;
-
-       const isAr = i18n.lang() === "ar";
-       document.getElementById("employeeNotificationTitle").textContent =
-         latestUnreadNotification.title || (isAr ? "إشعار دعم من الموارد البشرية" : "HR support notification");
-       document.getElementById("employeeNotificationMessage").textContent =
-         latestUnreadNotification.message;
-       document.getElementById("employeeNotificationRead").textContent =
-         isAr ? "تمت القراءة" : "Mark as read";
-       document.getElementById("employeeNotificationBanner").style.display = "block";
+       if (!latestUnreadNotification) {
+         document.getElementById("employeeNotificationBanner").style.display = "none";
+         return;
+       }
+       renderLatestEmployeeNotification();
      } catch (err) {
        console.error("Could not load HR notifications", err);
      }
@@ -216,12 +247,54 @@
 
    async function markLatestNotificationRead() {
      if (!latestUnreadNotification) return;
+     const button = document.getElementById("employeeNotificationRead");
+     const error = document.getElementById("employeeNotificationError");
+     button.disabled = true;
+     error.style.display = "none";
+
      try {
-       await fetch(`${API}/notifications/${latestUnreadNotification.id}/read`, { method: "POST" });
-       document.getElementById("employeeNotificationBanner").style.display = "none";
+       const res = await fetch(`${API}/notifications/${latestUnreadNotification.id}/read`, { method: "POST" });
+       const result = await res.json();
+       if (!res.ok) throw new Error(result.detail || `HTTP ${res.status}`);
        latestUnreadNotification = null;
+       document.getElementById("employeeNotificationBanner").style.display = "none";
+       await loadEmployeeNotifications();
      } catch (err) {
        console.error("Could not mark notification as read", err);
+       error.textContent = `${i18n.t("notification_read_error")} ${err.message}`;
+       error.style.display = "block";
+     } finally {
+       button.disabled = false;
+     }
+   }
+
+   async function respondToLatestNotification(response) {
+     if (!latestUnreadNotification) return;
+     const buttons = document.querySelectorAll("#employeeNotificationActions button");
+     const error = document.getElementById("employeeNotificationError");
+     buttons.forEach(button => button.disabled = true);
+     error.style.display = "none";
+
+     try {
+       const res = await fetch(`${API}/notifications/${latestUnreadNotification.id}/response`, {
+         method: "POST",
+         headers: { "Content-Type": "application/json" },
+         body: JSON.stringify({ response }),
+       });
+       const result = await res.json();
+       if (!res.ok) {
+         throw new Error(result.detail || `HTTP ${res.status}`);
+       }
+
+       document.getElementById("employeeNotificationBanner").style.display = "none";
+       latestUnreadNotification = null;
+       await loadEmployeeNotifications();
+     } catch (err) {
+       console.error("Could not send HR notification response", err);
+       error.textContent = `${i18n.t("notification_response_error")} ${err.message}`;
+       error.style.display = "block";
+     } finally {
+       buttons.forEach(button => button.disabled = false);
      }
    }
 
@@ -359,6 +432,7 @@
   // Update button text on language change + re-render wellness if visible
   let _lastResultData = null;
   document.addEventListener("langchange", () => {
+    if (latestUnreadNotification) renderLatestEmployeeNotification();
     if (!document.getElementById("submitBtn").disabled) {
       document.getElementById("btnText").textContent = i18n.t("assess_btn");
     }
